@@ -1,0 +1,19 @@
+{
+  "name": "notes-books-hub-bot",
+  "version": "2.0.0",
+  "description": "Telegram bot for sharing study notes, books, and resources",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "dotenv": "^17.3.1",
+    "node-telegram-bot-api": "^0.67.0"
+  }
+}
