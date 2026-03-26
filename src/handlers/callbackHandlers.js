@@ -12,6 +12,10 @@
 const { resources }    = require("../data/resources");
 const { channelButton } = require("../utils/keyboards");
 const { isUserSubscribed, sendSubscriptionPrompt } = require("../middlewares/subscriptionCheck");
+const { searchBooks, buildSearchMessage, buildSearchKeyboard } = require("../services/openLibrary");
+const { searchState } = require("../state/searchState");
+
+const SEARCH_PAGE_SIZE = 5;
 
 /**
  * Registers the callback_query handler on the bot instance.
@@ -46,6 +50,45 @@ function registerCallbackHandlers(bot) {
           `❌ You haven't joined the channel yet.\n\n` +
           `Please join and then tap *"I've Joined"* again.`,
           { parse_mode: "Markdown" }
+        );
+      }
+      return;
+    }
+
+    // ── Search pagination ────────────────────────────────
+    if (data === "search_more") {
+      const pendingSearch = searchState.get(chatId);
+
+      if (!pendingSearch || !pendingSearch.query || !pendingSearch.nextPage) {
+        bot.sendMessage(chatId, "ℹ️ No more results to show.");
+        return;
+      }
+
+      try {
+        const { query, nextPage } = pendingSearch;
+        const { books, total } = await searchBooks(query, nextPage, SEARCH_PAGE_SIZE);
+        const offset = (nextPage - 1) * SEARCH_PAGE_SIZE;
+        const message = buildSearchMessage(query, books, offset, total);
+        const hasMore = offset + books.length < total;
+
+        if (hasMore) {
+          searchState.set(chatId, {
+            mode: "search_resources",
+            query,
+            nextPage: nextPage + 1,
+          });
+        } else {
+          searchState.delete(chatId);
+        }
+
+        bot.sendMessage(chatId, message, {
+          reply_markup: buildSearchKeyboard(books, hasMore),
+        });
+      } catch (error) {
+        searchState.delete(chatId);
+        bot.sendMessage(
+          chatId,
+          "⚠️ Sorry, something went wrong while loading more results."
         );
       }
       return;

@@ -1,9 +1,4 @@
-// ============================================================
-// src/handlers/commandHandlers.js
-// ------------------------------------------------------------
-// Handles Telegram slash commands like /start and /help.
-// Add any new slash commands here.
-// ============================================================
+
 
 const { mainMenuKeyboard } = require("../utils/keyboards");
 

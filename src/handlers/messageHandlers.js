@@ -1,14 +1,16 @@
-// ============================================================
-// src/handlers/messageHandlers.js
-// ------------------------------------------------------------
-// Handles messages from the reply keyboard (the persistent
-// buttons at the bottom of the chat).
-// Each "if" block maps to one keyboard button label.
-// ============================================================
 
-const { subjectKeyboard, channelButton, mainMenuKeyboard } = require("../utils/keyboards");
+
+const {
+  subjectKeyboard,
+  channelButton,
+  mainMenuKeyboard,
+} = require("../utils/keyboards");
 const { CHANNEL_NAME } = require("../config/config");
 const { isUserSubscribed, sendSubscriptionPrompt } = require("../middlewares/subscriptionCheck");
+const { searchBooks, buildSearchMessage, buildSearchKeyboard } = require("../services/openLibrary");
+const { searchState } = require("../state/searchState");
+
+const SEARCH_PAGE_SIZE = 5;
 
 /**
  * Registers the general message handler on the bot instance.
@@ -36,6 +38,7 @@ function registerMessageHandlers(bot) {
 
     // ── 📚 Notes ──────────────────────────────────────────
     if (text === "📚 Notes") {
+      searchState.delete(chatId);
       bot.sendMessage(chatId, "📚 *Choose a Subject:*", {
         parse_mode: "Markdown",
         reply_markup: subjectKeyboard,
@@ -45,6 +48,7 @@ function registerMessageHandlers(bot) {
 
     // ── 📖 Books ──────────────────────────────────────────
     if (text === "📖 Books") {
+      searchState.set(chatId, { mode: "search_resources" });
       bot.sendMessage(
         chatId,
         `📖 *Find Free Books*\n\n` +
@@ -60,14 +64,15 @@ function registerMessageHandlers(bot) {
 
     // ── 🔍 Search Resources ───────────────────────────────
     if (text === "🔍 Search Resources") {
+      searchState.set(chatId, { mode: "search_resources" });
       bot.sendMessage(
         chatId,
-        `🔎 *Search Study Resources*\n\n` +
-        `Type any topic and I will find relevant resources.\n\n` +
+        `🔎 *Search Books*\n\n` +
+        `Type the book name and I will search it for you.\n\n` +
         `📌 Examples:\n` +
-        `• DBMS Normalization\n` +
-        `• Process Scheduling\n` +
-        `• TCP/IP Model`,
+        `• DBMS\n` +
+        `• OS\n` +
+        `• Introduction to Algorithms`,
         { parse_mode: "Markdown" }
       );
       return;
@@ -75,6 +80,7 @@ function registerMessageHandlers(bot) {
 
     // ── 📝 Previous Papers ────────────────────────────────
     if (text === "📝 Previous Papers") {
+      searchState.delete(chatId);
       bot.sendMessage(
         chatId,
         `📝 *Previous Year Papers*\n\n` +
@@ -90,6 +96,7 @@ function registerMessageHandlers(bot) {
 
     // ── 📢 Join Channel ───────────────────────────────────
     if (text === "📢 Join Channel") {
+      searchState.delete(chatId);
       bot.sendMessage(
         chatId,
         `📢 Join *${CHANNEL_NAME}* to access the complete library of:\n\n` +
@@ -99,6 +106,40 @@ function registerMessageHandlers(bot) {
           reply_markup: channelButton,
         }
       );
+      return;
+    }
+
+    // ── Search Resources query handling ──────────────────
+    const pendingSearch = searchState.get(chatId);
+    if (pendingSearch && pendingSearch.mode === "search_resources") {
+      const query = text.trim();
+      if (!query) return;
+
+      try {
+        const { books, total } = await searchBooks(query, 1, SEARCH_PAGE_SIZE);
+        const message = buildSearchMessage(query, books, 0, total);
+        const hasMore = books.length > 0 && books.length < total;
+
+        if (hasMore) {
+          searchState.set(chatId, {
+            mode: "search_resources",
+            query,
+            nextPage: 2,
+          });
+        } else {
+          searchState.delete(chatId);
+        }
+
+        bot.sendMessage(chatId, message, {
+          reply_markup: buildSearchKeyboard(books, hasMore),
+        });
+      } catch (error) {
+        searchState.delete(chatId);
+        bot.sendMessage(
+          chatId,
+          "⚠️ Sorry, something went wrong while searching. Please try again."
+        );
+      }
       return;
     }
 

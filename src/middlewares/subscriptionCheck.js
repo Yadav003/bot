@@ -1,15 +1,4 @@
-// ============================================================
-// src/middlewares/subscriptionCheck.js
-// ------------------------------------------------------------
-// Checks whether a user has joined the required channel
-// before they can use the bot.
-//
-// ⚠️  IMPORTANT SETUP STEP:
-//     For this to work, you must add your bot as an ADMIN
-//     of the channel (any admin role works).
-//     If the bot is not an admin, the check is skipped and
-//     all users are granted access automatically.
-// ============================================================
+
 
 const { CHANNEL_USERNAME, CHANNEL_NAME } = require("../config/config");
 const { subscribeButton } = require("../utils/keyboards");
